@@ -1,0 +1,34 @@
+name: "ΔHØ delta — seal & verify"
+description: "Seal any document or interaction in CI. Verify it in CI. Hash-chain brake, no dependencies."
+author: "Sandro Maximiliano Blumberg Tavares"
+branding:
+  icon: "lock"
+  color: "orange"
+inputs:
+  mode:
+    description: "verify (default) or seal"
+    required: false
+    default: "verify"
+  files:
+    description: "Space-separated files to seal or verify against their .delta.json manifests"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: "ΔHØ delta ${{ inputs.mode }}"
+      shell: bash
+      env:
+        DELTA_MODE: ${{ inputs.mode }}
+        DELTA_FILES: ${{ inputs.files }}
+        DELTA_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        case "$DELTA_MODE" in
+          seal)   cmd="selar" ;;
+          verify) cmd="verificar" ;;
+          *) echo "delta: mode must be seal or verify, got: $DELTA_MODE" >&2; exit 2 ;;
+        esac
+        status=0
+        for f in $DELTA_FILES; do
+          python3 "$DELTA_ACTION_PATH/delta.py" "$cmd" "$f" || status=$?
+        done
+        exit $status
