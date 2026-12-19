@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "delta-seal"
+version = "1.4.0"
+description = "Seal any document or interaction. Prove it later. ΔHØ hash-chain brake."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "CC-BY-4.0" }
+authors = [{ name = "Sandro Maximiliano Blumberg Tavares" }]
+keywords = ["provenance", "sha256", "hash-chain", "integrity", "archive"]
+classifiers = [
+  "License :: OSI Approved :: Creative Commons Attribution 4.0 International",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security :: Cryptography",
+]
+
+[project.scripts]
+delta = "delta:main"
+
+[project.urls]
+Provenance = "https://doi.org/10.5281/zenodo.25079379"
+
+[tool.setuptools]
+py-modules = ["delta"]
