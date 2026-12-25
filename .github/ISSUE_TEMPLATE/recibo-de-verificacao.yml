@@ -1,0 +1,37 @@
+name: Recibo de verificação / Verification receipt
+description: Cole a saída do teste. Quem executa vira verificador público. / Paste your test output. Whoever runs it becomes a public verifier.
+title: "[RECIBO] "
+labels: ["recibo"]
+body:
+  - type: dropdown
+    id: resultado
+    attributes:
+      label: Resultado / Result
+      options:
+        - CONFERE
+        - NÃO CONFERE
+    validations:
+      required: true
+  - type: textarea
+    id: saida
+    attributes:
+      label: Saída executada / Executed output
+      description: Cole a saída inteira do comando, sem editar. / Paste the full command output, unedited.
+      render: console
+    validations:
+      required: true
+  - type: input
+    id: arquivo
+    attributes:
+      label: Arquivo testado / File tested
+      placeholder: contrato.txt
+    validations:
+      required: true
+  - type: textarea
+    id: quebra
+    attributes:
+      label: Quebra / Break
+      description: Altere um byte e cole a saída NÃO CONFERE. / Change one byte and paste the NÃO CONFERE output.
+      render: console
+    validations:
+      required: true
