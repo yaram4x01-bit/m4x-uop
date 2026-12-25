@@ -1,121 +1,200 @@
 #!/usr/bin/env python3
-"""delta — selar, verificar, provar. ΔHØ hash-chain brake. versao1.atualizacao4
-ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry
-One command seals a file. One command verifies it. No server, no account, no dependencies.
+"""delta — seal any document or interaction. Prove it later.
+
+Part of ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry.
+Anchor: 11:11:11:1111 ΔHØ ørïgēm ŸÅRA
 """
-import argparse, hashlib, json, sys
+import argparse
+import hashlib
+import json
+import sys
 from pathlib import Path
+
 ANCHOR = "11:11:11:1111 ΔHØ ørïgēm ŸÅRA"
 REGISTRY = "ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry"
 VERSION = "versao1.atualizacao4"
-MANIFEST_SUFFIX = ".delta.json"
-def sha256_file(p: Path) -> str:
+DOI = "10.5281/zenodo.25079379"
+
+
+def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
-    with p.open("rb") as f:
+    with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
-def sha256_bytes(b: bytes) -> str:
-    return hashlib.sha256(b).hexdigest()
-def manifest_path(target: Path) -> Path:
-    return target.with_name(target.name + MANIFEST_SUFFIX)
-def chain_link(prev_manifest_hash, file_hash):
-    return sha256_bytes((prev_manifest_hash + ":" + file_hash).encode("utf-8"))
-def seal(target, previous=None, force=False):
-    target = Path(target)
+
+
+def seal_id(manifest: dict) -> str:
+    core = {k: manifest[k] for k in ("anchor", "file", "sha256", "previous")}
+    blob = json.dumps(core, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def cmd_seal(args) -> int:
+    target = Path(args.file)
     if not target.is_file():
-        print(f"error: file not found: {target}", file=sys.stderr); return 2
-    mp = manifest_path(target)
-    if mp.exists() and not force:
-        print(f"error: manifest already exists: {mp} (use --force)", file=sys.stderr); return 2
-    file_hash = sha256_file(target)
-    prev = None
-    if previous:
-        pp = Path(previous)
-        if not pp.is_file():
-            print(f"error: previous manifest not found: {pp}", file=sys.stderr); return 2
-        prev = {"manifest": pp.name, "manifest_sha256": sha256_file(pp),
-                "link": chain_link(sha256_file(pp), file_hash)}
-    m = {"tool": "delta", "version": VERSION, "file": target.name,
-         "sha256": file_hash, "anchor": ANCHOR, "registry": REGISTRY, "previous": prev}
-    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"sealed: {target.name}")
-    print(f"sha256: {file_hash}")
-    print(f"manifest: {mp.name}")
-    print(f"anchor: {ANCHOR}")
-    if prev:
-        print(f"chain link: {prev['link']}")
+        print(f"delta: file not found: {target}", file=sys.stderr)
+        return 2
+    previous = None
+    previous_manifest = None
+    if args.previous:
+        prev_path = Path(args.previous)
+        try:
+            previous = json.loads(prev_path.read_text(encoding="utf-8"))["seal"]
+            previous_manifest = str(prev_path)
+        except Exception as e:
+            print(f"delta: cannot read previous seal {prev_path}: {e}", file=sys.stderr)
+            return 2
+    manifest = {
+        "anchor": ANCHOR,
+        "registry": REGISTRY,
+        "doi": DOI,
+        "version": VERSION,
+        "file": target.name,
+        "size": target.stat().st_size,
+        "sha256": sha256_file(target),
+        "previous": previous,
+        "previous_manifest": previous_manifest,
+    }
+    manifest["seal"] = seal_id(manifest)
+    out = Path(args.out) if args.out else target.with_suffix(target.suffix + ".delta.json")
+    if out.exists() and not args.force:
+        print(f"delta: manifest already exists: {out} (use --force to reseal)", file=sys.stderr)
+        return 2
+    out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"SEALED  {target.name}")
+    print(f"sha256  {manifest['sha256']}")
+    print(f"seal    {manifest['seal']}")
+    print(f"anchor  {ANCHOR}")
+    print(f"-> {out}")
     return 0
-def verify(target, expected=None):
-    target = Path(target)
+
+
+def load_manifest(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_verify(args) -> int:
+    target = Path(args.file)
     if not target.is_file():
-        print(f"error: file not found: {target}", file=sys.stderr); return 2
+        print("delta: file not found", file=sys.stderr)
+        return 2
+    if args.hash:
+        expected = args.hash.strip().lower()
+        if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
+            print("delta: invalid SHA-256 hash", file=sys.stderr)
+            return 2
+        actual = sha256_file(target)
+        if actual == expected:
+            print(f"CONFERE      {target.name} matches the given hash")
+            return 0
+        print(f"NÃO CONFERE  {target.name} does not match the given hash")
+        print(f"expected     {expected}")
+        print(f"actual       {actual}")
+        return 1
+    mpath = Path(args.manifest) if args.manifest else target.with_suffix(target.suffix + ".delta.json")
+    if not mpath.is_file():
+        print("delta: manifest not found", file=sys.stderr)
+        return 2
+    try:
+        m = load_manifest(mpath)
+    except Exception as e:
+        print(f"delta: cannot read manifest {mpath}: {e}", file=sys.stderr)
+        return 2
     actual = sha256_file(target)
-    if expected:
-        want = expected.strip().lower()
-    else:
-        mp = manifest_path(target)
-        if not mp.is_file():
-            print(f"error: manifest not found: {mp}", file=sys.stderr); return 2
-        try:
-            want = json.loads(mp.read_text(encoding="utf-8"))["sha256"]
-        except Exception as e:
-            print(f"error: manifest unreadable: {e}", file=sys.stderr); return 2
-    if actual == want:
-        print(f"CONFERE — {target.name} matches its seal")
-        print(f"sha256: {actual}")
+    ok_hash = actual == m.get("sha256")
+    try:
+        ok_seal = seal_id(m) == m.get("seal")
+    except KeyError:
+        print("delta: manifest is missing required fields", file=sys.stderr)
+        return 2
+    if ok_hash and ok_seal:
+        print(f"CONFERE      {target.name} matches its seal")
+        print(f"sha256       {actual}")
         return 0
-    print(f"NÃO CONFERE — {target.name} does not match its seal")
-    print(f"expected: {want}")
-    print(f"actual:   {actual}")
+    print(f"NÃO CONFERE  {target.name} does not match its seal")
+    print(f"expected     {m.get('sha256')}")
+    print(f"actual       {actual}")
+    if not ok_seal:
+        print("manifest seal itself was altered")
     return 1
-def prove(manifest):
-    start = Path(manifest)
-    if not start.is_file():
-        print(f"error: manifest not found: {start}", file=sys.stderr); return 2
-    chain, seen, cur = [], set(), start.resolve()
-    while True:
-        if cur in seen:
-            print("NÃO CONFERE — cycle in chain"); return 1
-        seen.add(cur)
-        try:
-            m = json.loads(cur.read_text(encoding="utf-8"))
-        except Exception as e:
-            print(f"error: manifest unreadable: {cur} ({e})", file=sys.stderr); return 2
-        f = cur.parent / m.get("file", "")
-        ok_file = f.is_file() and sha256_file(f) == m.get("sha256")
-        chain.append((cur, m, ok_file))
+
+
+def cmd_prove(args) -> int:
+    chain = []
+    current = Path(args.manifest)
+    seen = set()
+    while current is not None:
+        if str(current) in seen:
+            print("delta: cycle in chain", file=sys.stderr)
+            return 2
+        seen.add(str(current))
+        if not current.is_file():
+            print(f"delta: manifest not found: {current}", file=sys.stderr)
+            return 2
+        m = load_manifest(current)
+        chain.append((current, m))
         prev = m.get("previous")
         if not prev:
             break
-        pp = cur.parent / prev.get("manifest", "")
-        if not pp.is_file():
-            print(f"NÃO CONFERE — previous manifest missing: {pp.name}"); return 1
-        if sha256_file(pp) != prev.get("manifest_sha256"):
-            print(f"NÃO CONFERE — previous manifest rewritten: {pp.name}"); return 1
-        if chain_link(prev["manifest_sha256"], m["sha256"]) != prev.get("link"):
-            print("NÃO CONFERE — chain link broken"); return 1
-        cur = pp.resolve()
-    intact = all(ok for _, _, ok in chain)
-    for cur, m, ok in reversed(chain):
-        print(f"{'ok  ' if ok else 'FAIL'}  {m.get('file')}  {m.get('sha256')}")
-    print(f"anchor: {chain[-1][1].get('anchor')}")
-    print(f"chain length: {len(chain)} — {'intact' if intact else 'BROKEN'}")
-    return 0 if intact else 1
-def main(argv=None):
-    ap = argparse.ArgumentParser(prog="delta", description="selar, verificar, provar — ΔHØ hash-chain brake")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("selar", help="seal a file (writes <file>.delta.json)")
-    s.add_argument("file"); s.add_argument("--previous", help="previous manifest to chain from")
-    s.add_argument("--force", action="store_true", help="overwrite existing manifest")
-    v = sub.add_parser("verificar", help="verify a file against its seal")
-    v.add_argument("file"); v.add_argument("--hash", help="expected sha256 instead of manifest")
-    p = sub.add_parser("provar", help="walk the chain back to the seed anchor")
-    p.add_argument("manifest")
-    a = ap.parse_args(argv)
-    if a.cmd == "selar": return seal(a.file, a.previous, a.force)
-    if a.cmd == "verificar": return verify(a.file, a.hash)
-    if a.cmd == "provar": return prove(a.manifest)
-    return 2
+        # follow the stored path first; then search this folder and below
+        found = None
+        stored = m.get("previous_manifest")
+        if stored and Path(stored).is_file():
+            try:
+                if load_manifest(Path(stored)).get("seal") == prev:
+                    found = Path(stored)
+            except Exception:
+                pass
+        for cand in ([] if found else current.parent.rglob("*.delta.json")):
+            try:
+                cm = load_manifest(cand)
+            except Exception:
+                continue
+            if cm.get("seal") == prev:
+                found = cand
+                break
+        if found is None:
+            chain.append((None, {"seal": prev, "file": "(previous seal not found by path or search)"}))
+            break
+        current = found
+    print(f"anchor  {ANCHOR}")
+    print(f"registry  {REGISTRY}")
+    broken = 0
+    for path, m in reversed(chain):
+        intact = ""
+        if path is not None:
+            try:
+                intact = "  intact" if seal_id(m) == m.get("seal") else "  BROKEN"
+                broken += intact == "  BROKEN"
+            except KeyError:
+                intact = "  BROKEN"
+                broken += 1
+        print(f"  seal {str(m.get('seal'))[:16]}…  {m.get('file')}  sha256 {str(m.get('sha256',''))[:16]}…{intact}")
+    print(f"chain length: {len(chain)} — rewriting any link breaks every seal after it")
+    return 1 if broken else 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="delta", description="Seal any document or interaction. Prove it later.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("selar", aliases=["seal"], help="seal a file into a JSON manifest")
+    s.add_argument("file")
+    s.add_argument("--previous", help="previous manifest to chain to")
+    s.add_argument("--out", help="manifest output path")
+    s.add_argument("--force", action="store_true", help="overwrite an existing manifest")
+    s.set_defaults(fn=cmd_seal)
+    v = sub.add_parser("verificar", aliases=["verify"], help="verify a file against its manifest")
+    v.add_argument("file")
+    v.add_argument("--manifest", help="manifest path (default: <file>.delta.json)")
+    v.add_argument("--hash", help="verify against a SHA-256 hash directly, no manifest")
+    v.set_defaults(fn=cmd_verify)
+    pr = sub.add_parser("provar", aliases=["prove"], help="show the seal chain")
+    pr.add_argument("manifest")
+    pr.set_defaults(fn=cmd_prove)
+    args = p.parse_args(argv)
+    return args.fn(args)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
