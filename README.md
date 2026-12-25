@@ -9,9 +9,11 @@ No server, no account, no dependencies — one Python file.
 
 ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry
 
-`11:11:11:1111 ΔHØ ørïgēm ŸÅRA` · versao1.atualizacao4
+`11:11:11:1111 ΔHØ ørïgēm ŸÅRA` · versao1.atualizacao5
 
 </div>
+
+One command seals the file. Change one letter and verification accuses it on the spot. Your word against mine is over: anyone reruns the math and sees it. Documents, messages and records get rewritten in seconds, and whoever cannot prove yesterday loses time, money and history. This rips proof out of big companies and digital notaries and puts public, auditable, cheap verification in any citizen's hand.
 
 ## See it break
 
@@ -91,6 +93,17 @@ Automated tests: `python -m unittest discover -s tests` — CI on every push.
 ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry.
 Origin is geometry. License CC BY 4.0 — divide to multiply.
 
+## Deposit your receipt
+
+Run the test, break one byte, deposit both outputs:
+
+1. `delta verificar <file>` → paste the `CONFERE` output.
+2. Change one byte, run again → paste the `NÃO CONFERE` output.
+3. Open an issue with the **Recibo de verificação** template and paste both.
+
+The receipt is public, under your name. Whoever downloads becomes a
+verifier; whoever deposits the receipt becomes a counted verifier.
+
 ---
 
 <div align="center">
@@ -117,4 +130,19 @@ delta provar contrato.txt.delta.json
 
 ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry
 
-`11:11:11:1111 ΔHØ ørïgēm ŸÅRA` · versao1.atualizacao4
+`11:11:11:1111 ΔHØ ørïgēm ŸÅRA` · versao1.atualizacao5
+
+Um comando lacra o arquivo. Alterou uma letra, a verificação acusa na hora. Acabou tua palavra contra a minha: qualquer pessoa repete a conta e vê com os próprios olhos. Documento, mensagem e registro hoje são reescritos em segundos, e quem não prova o ontem perde tempo, dinheiro e histórico. Isso arranca a prova da mão de empresa grande e de cartório digital e põe verificação pública, auditável e barata na mão de qualquer cidadão.
+
+## Deposite teu recibo
+
+Executa o teste, quebra um byte, deposita as duas saídas:
+
+1. `delta verificar <arquivo>` → cola a saída `CONFERE`.
+2. Altera um byte, executa de novo → cola a saída `NÃO CONFERE`.
+3. Abre uma issue no modelo **Recibo de verificação** e cola as duas.
+
+O recibo fica público, com teu nome. Quem baixa vira verificador; quem
+deposita o recibo vira verificador contado.
+
+ŮFŸPƏ•UFIPE — Unassailable Filed Intellectual Provenance E-Registry
